@@ -3,8 +3,7 @@ USE online_store_exam;
 -- store customer and admin accounts
 CREATE TABLE users (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100) NOT NULL,
-    email VARCHAR(150) NOT NULL UNIQUE,
+    name VARCHAR(100) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
     role ENUM('user', 'admin') NOT NULL DEFAULT 'user',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -23,13 +22,14 @@ CREATE TABLE products (
     category_id INT NOT NULL,
     name VARCHAR(150) NOT NULL,
     description TEXT,
-    price DECIMAL(10, 2) NOT NULL,
+    pricein DECIMAL(10, 2) NOT NULL DEFAULT 0,
+    pricesale DECIMAL(10, 2) NOT NULL,
     stock INT NOT NULL DEFAULT 0,
     image VARCHAR(255) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     FOREIGN KEY (category_id) REFERENCES categories(id),
-    CHECK (price >= 0),
+    CHECK (pricesale >= 0),
     CHECK (stock >= 0)
 );
 
