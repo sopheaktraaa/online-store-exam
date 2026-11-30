@@ -8,6 +8,6 @@ $cat = (int)($_POST['cat'] ?? 0);
 $search = trim($_POST['search'] ?? '');
 
 // display products
-foreach (Item::getItems($cat) as $item) {
+foreach (Item::getItems($cat, $search) as $item) {
     $item->draw();
 }

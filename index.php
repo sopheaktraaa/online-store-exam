@@ -73,6 +73,7 @@ if (isset($_GET['logout'])) {
             1       =>  require __DIR__ . '/pages/catalog.php',
             2       =>  require __DIR__ . '/pages/cart.php',
             3       =>  require __DIR__ . '/pages/registration.php',
+            4       =>  require __DIR__ . '/pages/admin.php',
             default =>  print 'Page not found.'
         };
         ?>
@@ -105,6 +106,17 @@ if (isset($_GET['logout'])) {
             createCookie(`${uname}_${id}`, id);
             alert('Product added to cart!');
         }
+    </script>
+
+    <!-- edit product success message timer -->
+    <script>
+        setTimeout(function() {
+            const message = document.getElementById('successMessage');
+
+            if (message) {
+                message.remove();
+            }
+        }, 3000);
     </script>
 </body>
 </html>
