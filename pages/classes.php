@@ -186,6 +186,27 @@ class Item {
         );
     }
 
+    // save new product to db
+    public function intoDB(): bool {
+        $ps = Tools::connect()->prepare(
+            'INSERT INTO products
+            (name, category_id, description, image, pricein, pricesale, stock)
+            VALUE (?, ?, ?, ?, ?, ?, ?)'
+        );
+
+        $ps->execute([
+            $this->name,
+            $this->category_id,
+            $this->description,
+            $this->image,
+            $this->pricein,
+            $this->pricesale,
+            $this->stock
+        ]);
+
+        return true;
+    }
+
     // display product card
     public function draw(): void {
         $name = htmlspecialchars($this->name);

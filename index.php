@@ -90,6 +90,16 @@ if (isset($_GET['logout'])) {
             document.cookie = `${uname}=${id}; path=/; expires=${expires}`;
         }
 
+        function eraseCookie(uname) {
+            for (const c of document.cookie.split('; ')) {
+                const [key] = c.split('=');
+
+                if (key.startsWith(uname)) {
+                    document.cookie = `${key}=; path=/; expires=Thu, 01 Jan 1900 00:00:00 GMT`;
+                }
+            }
+        }
+
         // add product to cart
         function addToCart(id) {
             createCookie(`${uname}_${id}`, id);
