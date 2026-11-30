@@ -1,0 +1,20 @@
+# Ignore macOS system files
+.DS_Store
+
+# Ignore private environment settings
+.env
+.env.*
+!.env.example
+
+# Ignore installed PHP dependencies
+vendor/
+
+# Ignore uploaded files
+/uploads/*
+!/uploads/.gitkeep
+
+# Ignore log files
+*.log
+
+# Ignore the exam brief
+PHP_Final-exam.pdf
