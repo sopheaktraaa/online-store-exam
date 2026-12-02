@@ -87,6 +87,48 @@ if (isset($_POST['addbtn'])) {
             echo "<div class='alert alert-danger'>Category already exist!</div>";
         }
     }
+
+    // handles update category
+} elseif (isset($_POST['updateCatbtn'])) {
+    $categoryId = (int)($_POST['category_id'] ?? 0);
+    $categoryName = trim($_POST['category'] ?? '');
+
+    if ($categoryId <= 0 || $categoryName === '') {
+        echo "<div id='categoryMessage' class='alert alert-danger'>Invalid Category Info!</div";
+    } elseif (strlen($categoryName) > 64) {
+        echo "<div id ='categoryMessage' class='alert alert-danger'>Category name cannot exceed 64 chars!</div";
+    } else {
+        $pdo = Tools::connect();
+
+        $ps = $pdo->prepare("UPDATE categories SET name = ? WHERE id = ?");
+        $ps->execute([$categoryName, $categoryId]);
+        echo "<div id='categoryMessage' class='alert alert-success'>Category updated!</div";
+    }
+    
+    // handles delete category
+} elseif (isset($_POST['deleteCatbtn'])) {
+    $categoryId = (int)($_POST['category_id'] ?? 0);
+
+    if ($categoryId <= 0) {
+        echo "<div id='categoryMessage' class='alert alert-danger'>Invalid category id!</div>";
+    } else {
+        $pdo = Tools::connect();
+
+        // check if category has products
+        $ps = $pdo->prepare(
+            'SELECT COUNT(*) FROM products WHERE category_id = ?'
+        );
+        $ps->execute([$categoryId]);
+
+        if ($ps->fetchColumn() > 0) {
+            echo "<div id='categoryMessage' class='alert alert-danger'>Cannot delete. This category still has products!</div>";
+        } else {
+            $ps = $pdo->prepare('DELETE FROM categories WHERE id = ?');
+            $ps->execute([$categoryId]);
+
+            echo "<div id='categoryMessage' class='alert alert-success'>Category deleted!</div>";
+        }
+    }
     // handles update product
 } elseif (isset($_POST['updatebtn'])) {
     $productId = (int)($_POST['product_id'] ?? 0);
@@ -185,6 +227,50 @@ if (isset($_POST['addbtn'])) {
         }
     }
 
+    // handles delete product
+} elseif (isset($_POST['deletebtn'])) {
+    $productId = (int)($_POST['product_id'] ?? 0);
+
+    $pdo = Tools::connect();
+
+    // check if product has been ordered, if yes, we dont remove from order history
+    $ps = $pdo->prepare('SELECT COUNT(*) FROM order_items WHERE product_id = ?');
+    $ps->execute([$productId]);
+
+    if ($ps->fetchColumn() > 0) {
+        echo "<div class='alert alert-danger'>Cannot delete product. Product exist in order history!</div>";
+    } else {
+        // get product image
+        $item = Item::fromDb($productId);
+
+        if ($item !== null) {
+            // delele all product images
+            $ps = $pdo->prepare('SELECT image FROM product_images WHERE product_id = ?');
+            $ps->execute([$productId]);
+            $images = $ps->fetchAll();
+
+            foreach ($images as $image) {
+                $imageFile = __DIR__ . '/../' . $image['image'];
+                if (is_file($imageFile)) {
+                    unlink($imageFile);
+                }
+            }
+
+            // delete product iamage
+            $imageFile = __DIR__ . '/../' . $item->image;
+            if (is_file($imageFile)) {
+                unlink($imageFile);
+            }
+
+            // delete product form db
+            $ps = $pdo->prepare('DELETE FROM products WHERE id = ?');
+            $ps->execute([$productId]);
+
+            echo "<div id='successMessage' class='alert alert-success'>Product deleted.</div>";
+        } else {
+            echo "<div class='alert alert-danger'>Product not found.</div>";
+        }
+    }
 }
 
 // get product serach + cat filter, for admin prod + cat management (view, edit, delete)
@@ -276,6 +362,76 @@ $products = Item::getItems($manageCat, $manageSearch);
                 </div>
             </form>
         </div>
+    </div>
+
+    <!-- manage categories -->
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body p-4">
+            <h4 class="mb-3">Manage Categories</h4>
+
+            <?php
+            $pdo = Tools::connect();
+            $ps = $pdo->query('SELECT id, name FROM categories ORDER BY id');
+            $categories = $ps->fetchAll();
+            ?>
+
+            <table class="table table-bordered table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Category Name</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($categories as $category) { ?>
+                            <tr>
+                                <td><?= $category['id'] ?></td>
+                                <td><?= htmlspecialchars($category['name']) ?></td>
+                                <td>
+                                    <!-- using bootstrap modal for pop edit form -->
+                                    <button type="button" class="btn btn-sm btn-warning"
+                                    data-bs-toggle="modal" data-bs-target="#editCategory<?= $category['id'] ?>">Edit</button>
+                                    <form action="index.php?page=4" method="POST" style="display: inline;">
+                                        <input type="hidden" name="category_id" value="<?= $category['id'] ?>">
+                                        <button type="submit" name="deleteCatbtn" class="btn btn-sm btn-danger" 
+                                        onclick="return confirm('Delete this category?')">
+                                            Delete
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+
+                            <!-- edit category modal -->
+                            <div class="modal fade" id="editCategory<?= $category['id'] ?>"tabindex="-1">
+                                <div class="modal-dialog modal-dialog-centered">
+                                    <div class="modal-content">
+
+                                        <form action="index.php?page=4" method="POST">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">Edit Category</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+
+                                            <div class="modal-body">
+                                                <input type="hidden" name="category_id" value="<?= $category['id']?>">
+                                                <label class="form-label">Category Name</label>
+                                                <input type="text" name="category" class="form-control" value="<?= htmlspecialchars($category['name']) ?>" maxlength="64" required>
+                                            </div>
+
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                                                <button type="submit" name="updateCatbtn" class="btn btn-primary">Save Change</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                    <?php } ?>
+                </tbody>
+            </table>
+        </div>
+
     </div>
 
     <!-- edit product form -->
@@ -420,11 +576,17 @@ $products = Item::getItems($manageCat, $manageSearch);
                                     <td>
                                         <!-- reload as normal page, no AJAX here-->
                                         <!-- return confirm is built in function -->
-                                        <a href="index.php?page=4&edit_product=<?= $item->id ?>" class="btn btn-sm btn-warning"
+                                        <a href="index.php?page=4&edit_product=<?= $item->id ?>" class="btn btn-sm btn-warning me-2"
                                         onclick="return confirm('Edit this product?')">
                                             Edit
                                         </a>
+                                        <form action="index.php?page=4" method="POST" style="display: inline;">
+                                            <input type="hidden" name="product_id" value="<?= $item->id ?>">
+                                            <button type="submit" name="deletebtn" class="btn btn-sm btn-danger"
+                                            onclick="return confirm('Delete this product?')">Delete</button>
+                                        </form>
                                     </td>
+                                    
                                 </tr>
                             <?php endforeach; ?>
 

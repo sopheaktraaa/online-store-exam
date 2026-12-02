@@ -118,5 +118,16 @@ if (isset($_GET['logout'])) {
             }
         }, 3000);
     </script>
+    
+    <!-- edit category msg time -->
+    <script>
+        setTimeout(function() {
+            const message = document.getElementById('categoryMessage');
+
+            if (message) {
+                message.remove();
+            }
+        }, 3000);
+    </script>
 </body>
 </html>
