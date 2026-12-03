@@ -249,7 +249,7 @@ class Item {
     }
 
     // display product to cart
-    public function drawForCart(): void {
+    public function drawForCart(int $quantity): void {
         $name = htmlspecialchars($this->name);
         $image = htmlspecialchars($this->image);
 
@@ -263,9 +263,13 @@ class Item {
             <td>{$name}</td>
             <td>\${$this->pricesale}</td>
             <td>
+                <input type="number" name="quantity[{$this->id}]" value="{$quantity}" min="1"
+                class="form-control" style="width: 80px;">
+            </td>
+            <td>
                 <button class="btn btn-outline-danger btn-sm"
                         onclick="eraseCookie(uname + '_{$this->id}')">
-                    &times;
+                    Remove
                 </button>
             </td>
         </tr>
