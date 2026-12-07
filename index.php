@@ -74,6 +74,7 @@ if (isset($_GET['logout'])) {
             2       =>  require __DIR__ . '/pages/cart.php',
             3       =>  require __DIR__ . '/pages/registration.php',
             4       =>  require __DIR__ . '/pages/admin.php',
+            5       =>  require __DIR__ . '/pages/reports.php',
             default =>  print 'Page not found.'
         };
         ?>
