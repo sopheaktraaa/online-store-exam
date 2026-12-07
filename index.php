@@ -103,7 +103,7 @@ if (isset($_GET['logout'])) {
 
         // add product to cart
         function addToCart(id) {
-            createCookie(`${uname}_${id}`, id);
+            createCookie(`${uname}_${id}`, 1);
             alert('Product added to cart!');
         }
     </script>

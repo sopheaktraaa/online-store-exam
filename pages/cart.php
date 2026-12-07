@@ -4,6 +4,108 @@ declare(strict_types=1);
 // get current user or guest cart
 $ruser = $_SESSION['reg'] ?? 'cart';
 
+$orderItems = [];
+$orderTotal = 0;
+
+// handles checkout function, only logged in user can checkout
+if (isset($_POST['checkoutbtn'])) {
+    if (!isset($_SESSION['reg'])) {
+        $checkoutMessage = "Login to checkout";
+    } else {
+        // get customer id from db
+        $pdo = Tools::connect();
+        $ps = $pdo->prepare('SELECT id FROM users WHERE name = ?');
+        $ps->execute([$_SESSION['reg']]);
+        $userId = $ps->fetchColumn();
+
+        // check customer id
+        if ($userId === false) {
+            $checkoutMessage = "Account not found!";
+        } else {
+            // check cart products and stock
+            foreach ($_COOKIE as $k => $v) {
+                if (!str_starts_with($k, $ruser . '_')) {
+                    continue;
+                }
+
+                $id = (int)substr($k, strlen($ruser) + 1);
+                $quantity = max(1, (int)$v);
+
+                $item = Item::fromDb($id);
+
+                if ($item === null) {
+                    $checkoutMessage = "A product in your cart no longer exist";
+                    break;
+                }
+
+                if ($quantity > $item->stock) {
+                    $checkoutMessage = $item->name . " is out of stock.";
+                    break;
+                }
+
+                // collet order product detaisl
+                $orderItems[] = [
+                    'product_id' => $id,
+                    'quantity' => $quantity,
+                    'price' => $item->pricesale
+                ];
+
+                // calculate order total
+                $orderTotal += $item->pricesale * $quantity;
+            }
+
+            // check if cart is empty
+            if (empty($orderItems) && !isset($checkoutMessage)) {
+                $checkoutMessage = "Your cart is empty.";
+            }
+
+            // craete order if validation succes
+            if (!isset($checkoutMessage)) {
+                $ps = $pdo->prepare(
+                'INSERT INTO orders (user_id, total) VALUES (?, ?)'
+                );
+
+                $ps->execute([$userId, $orderTotal]);
+                $orderId = (int)$pdo->lastInsertId();
+
+                // insert order items into db
+                foreach ($orderItems as $item) {
+                    $ps = $pdo->prepare(
+                        'INSERT INTO order_items (order_id, product_id, quantity, price) 
+                        VALUES (?, ?, ?, ?)'
+                    );
+                    $ps->execute([
+                        $orderId,
+                        $item['product_id'],
+                        $item['quantity'],
+                        $item['price']
+                    ]);
+                }
+
+                // deduct product stock
+                foreach ($orderItems as $items) {
+                    $ps = $pdo->prepare(
+                        'UPDATE products SET stock = stock - ? WHERE id = ?'
+                    );
+                    $ps->execute([
+                        $items['quantity'], 
+                        $items['product_id']
+                    ]);
+                }
+
+                // clear cart cookies
+                foreach ($orderItems as $item) {
+                    $cookieName = $ruser . '_' . $item['product_id'];
+                    setcookie($cookieName, '', time() - 3600, '/');
+                }
+
+                // redirect to order confirmation page
+                header('Location: index.php?page=2&order_id=1');
+                exit;
+            }
+        }
+    }
+}
 
 // handles cart action
 if (isset($_POST['remove'])) {
@@ -14,7 +116,7 @@ if (isset($_POST['remove'])) {
 
     header('Location: index.php?page=2&removed=1');
     exit;
-} elseif (isset(($_POST['updateCart']))) {
+} elseif (isset($_POST['updateCart'])) {
     foreach ($_POST['quantity'] as $id => $quantity) {
         $id = (int)$id;
         $quantity = (int)$quantity;
@@ -32,8 +134,10 @@ if (isset($_POST['remove'])) {
 // display messages
 if (isset($_GET['removed'])) {
     echo "<div id='cartMessage' class='alert alert-success'>Product is removed from cart.</div>";
-} else {
+} elseif (isset($_GET['updated'])) {
     echo "<div id='cartMessage' class='alert alert-success'>Cart has been updated.</div>";
+} elseif (isset($_GET['orderId'])) {
+    echo "<div id='cartMessage' class='alert alert-success'>Order placed successfully.</div>";
 }
 
 $total = 0;
@@ -66,7 +170,7 @@ $total = 0;
                     $item = Item::fromDb($id);
                     // check if product exists
                     if ($item !== null) {
-                        $quantity = ((int)$v === $id) ? 1 : max(1,(int)$v);
+                        $quantity = max(1, (int)$v);
                         $total += $item->pricesale * $quantity;
                         $item->drawForCart($quantity);
                     }
@@ -75,13 +179,25 @@ $total = 0;
             </tbody>
         </table>
 
-        <div class="d-flex justify-content-between align-items-center">
-            <button type="submit" name="updateCart" class="btn btn-primary">
-                Update Cart
-            </button>
+        <div class="d-flex justify-content-between align-items-center mt-3">
+            <div class="d-flex gap-2">
+                <button type="submit" name="updateCart" class="btn btn-primary">
+                    Update Cart
+                </button>
+                <button type="submit" name="checkoutbtn" class="btn btn-success">
+                    Checkout
+                </button>
+            </div>
+            <h5 class="text-end">Total: $<?= number_format($total, 2) ?></h5>    
         </div>
     </form>
-    <h5 class="text-end">Total: $<?= number_format($total, 2) ?></h5>
+    
+    <!-- checkout login warning -->
+    <?php if (isset($checkoutMessage)) { ?>
+        <div id="cartMessage" class="alert alert-danger">
+            <?= htmlspecialchars($checkoutMessage) ?>
+        </div>
+    <?php } ?>
 </div>
 
 <!-- cart remove + updated message timeout -->
