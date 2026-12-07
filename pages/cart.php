@@ -100,7 +100,7 @@ if (isset($_POST['checkoutbtn'])) {
                 }
 
                 // redirect to order confirmation page
-                header('Location: index.php?page=2&order_id=1');
+                header('Location: index.php?page=2&orderId=' . $orderId);
                 exit;
             }
         }
@@ -129,6 +129,31 @@ if (isset($_POST['remove'])) {
 
     header('Location: index.php?page=2&updated=1');
     exit;
+}
+
+// get customrs order history for that logged in user
+$customerOrders = [];
+
+if (isset($_SESSION['reg'])) {
+    $pdo = Tools::connect();
+    $ps = $pdo->prepare('
+        SELECT  orders.id AS order_id,
+                orders.total,
+                orders.status,
+                orders.created_at,
+                products.name AS product_name,
+                order_items.quantity,
+                order_items.price
+        FROM orders
+        INNER JOIN order_items ON orders.id = order_items.order_id
+        INNER JOIN products ON order_items.product_id = products.id
+        INNER JOIN users ON orders.user_id = users.id
+        WHERE users.name = ?
+        ORDER BY orders.id DESC
+    ');
+
+    $ps->execute([$_SESSION['reg']]);
+    $customerOrders = $ps->fetchAll();
 }
 
 // display messages
@@ -190,6 +215,7 @@ $total = 0;
             </div>
             <h5 class="text-end">Total: $<?= number_format($total, 2) ?></h5>    
         </div>
+        
     </form>
     
     <!-- checkout login warning -->
@@ -197,6 +223,42 @@ $total = 0;
         <div id="cartMessage" class="alert alert-danger">
             <?= htmlspecialchars($checkoutMessage) ?>
         </div>
+    <?php } ?>
+
+    <!-- display logged in customer order history -->
+        <hr class="my-5">
+        <h2>My Order History</h2>
+        <p class="text-muted">Previous Orders</p>
+
+        <?php if (empty($customerOrders)) { ?>
+            <p class="text-muted">No previous orders found.</p>
+        <?php } else { ?>
+            <table class="table table-bordered align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Order ID</th>
+                        <th>Date</th>
+                        <th>Product</th>
+                        <th>Quantity</th>
+                        <th>Price</th>
+                        <th>Total</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($customerOrders as $order) { ?>
+                        <tr>
+                            <td><?= $order['order_id'] ?></td>
+                            <td><?= htmlspecialchars($order['created_at']) ?></td>
+                            <td><?= htmlspecialchars($order['product_name']) ?></td>
+                            <td><?= $order['quantity'] ?></td>
+                            <td>$<?= number_format((float)$order['price'], 2) ?></td>
+                            <td>$<?= number_format((float)$order['total'], 2) ?></td>
+                            <td><?= htmlspecialchars($order['status']) ?></td>
+                        </tr>
+                    <?php } ?>
+                </tbody>
+            </table>
     <?php } ?>
 </div>
 
