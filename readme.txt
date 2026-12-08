@@ -25,8 +25,9 @@ To run this project:
 1. clone project from above link
 2. create db called online_store_exam
 3. import my schema.sql to create all tables
-4. update your own db connection in classes.php Tools::connect part
-5. launch project from index.php
+4. import seed.sql, some picture might not display
+5. update your own db connection in classes.php Tools::connect part
+6. launch project from index.php
 
 Demo accounts:
 Username: admin
